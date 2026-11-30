@@ -11,6 +11,9 @@ Small networking helpers built on `URLSession` and Swift concurrency.
 - `BufferedDownloader` streams a download to a file with progress events, and deletes the partial
   file if the download fails
 - Without a `Content-Length`, download progress does not reach completion until the stream ends
+- `OptionalDownloadStore` installs optional folders of files listed in a catalog compiled into the
+  app, checking each file's size and SHA-256 and moving the folder into place only once it verifies,
+  so a partial download is never visible and two apps installing at once end with one good copy
 
 ## About
 
