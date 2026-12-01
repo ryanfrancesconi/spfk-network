@@ -41,16 +41,15 @@ public actor OptionalDownloadStore {
     }
 
     /// Installed means every file is present at its listed size; ``verify(_:)`` reads the checksums.
+    /// A folder that is there without that is damaged, whatever an earlier install reported.
     public func state(of item: OptionalDownloadItem) -> OptionalDownloadState {
-        if let activity = active[item.folderName] {
-            if activity.isRunning.withLock({ $0 }) {
-                return .downloading(activity.fraction.withLock { $0 })
-            }
-            if let failure = activity.failure.withLock({ $0 }), !hasExpectedSizes(item) {
-                return .failed(failure)
-            }
+        if let activity = active[item.folderName], activity.isRunning.withLock({ $0 }) {
+            return .downloading(activity.fraction.withLock { $0 })
         }
-        return hasExpectedSizes(item) ? .installed : .notInstalled
+        if hasExpectedSizes(item) { return .installed }
+        if folderURL(for: item).exists { return .damaged }
+        if let failure = active[item.folderName]?.failure.withLock({ $0 }) { return .failed(failure) }
+        return .notInstalled
     }
 
     /// Downloads, verifies and moves the item into place, or reuses a folder already there that verifies.

@@ -228,13 +228,26 @@ final class OptionalDownloadStoreTests: BinTestCase, @unchecked Sendable {
         try await store.remove(item)
     }
 
-    @Test func missingFileIsNotInstalled() async throws {
+    /// A folder missing a file is damaged until Remove deletes it.
+    @Test func aFolderMissingAFileIsDamagedUntilRemoved() async throws {
         let item = try makeItem(sample)
         let store = try makeStore(item)
         try await store.install(item, failureHeadline: headline)
         try store.folderURL(for: item).appendingPathComponent("a.bin").delete()
 
+        #expect(await store.state(of: item) == .damaged)
+
+        try await store.remove(item)
         #expect(await store.state(of: item) == .notInstalled)
+    }
+
+    @Test func aShortFileIsDamaged() async throws {
+        let item = try makeItem(sample)
+        let store = try makeStore(item)
+        try await store.install(item, failureHeadline: headline)
+        try Data(repeating: 0xA1, count: 10).write(to: store.folderURL(for: item).appendingPathComponent("a.bin"))
+
+        #expect(await store.state(of: item) == .damaged)
     }
 
     // MARK: - Leftovers

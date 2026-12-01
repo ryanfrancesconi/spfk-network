@@ -7,6 +7,8 @@ public enum OptionalDownloadState: Sendable, Hashable {
     case notInstalled
     case downloading(UnitInterval)
     case installed
+    /// The item's folder is there, no install is running, and a file is missing or the wrong size.
+    case damaged
     /// The error, worded by `error.message(headline:)` under the caller's headline.
     case failed(String)
 }
