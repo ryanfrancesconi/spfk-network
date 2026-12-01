@@ -237,6 +237,33 @@ final class OptionalDownloadStoreTests: BinTestCase, @unchecked Sendable {
         #expect(await store.state(of: item) == .notInstalled)
     }
 
+    // MARK: - Leftovers
+
+    /// A hidden entry in the root, created `age` ago.
+    @discardableResult
+    private func makeLeftover(_ name: String, age: TimeInterval) throws -> URL {
+        let url = root.appendingPathComponent(name, isDirectory: true)
+        try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+        try Data("x".utf8).write(to: url.appendingPathComponent("a.bin"))
+        try FileManager.default.setAttributes([.creationDate: Date(timeIntervalSinceNow: -age)], ofItemAtPath: url.path)
+        return url
+    }
+
+    @Test func anInstallSweepsOnlyOldPartialAndRemovingFolders() async throws {
+        let item = try makeItem(sample)
+        let store = try makeStore(item)
+        let day = OptionalDownloadStore.leftoverAge
+
+        try makeLeftover(".thing-1.OLD.partial", age: day + 3_600)
+        try makeLeftover(".other-2.OLD.removing", age: day + 3_600)
+        try makeLeftover(".thing-1.NEW.partial", age: 60)
+        try makeLeftover(".notes.OLD", age: day + 3_600)
+
+        try await store.install(item, failureHeadline: headline)
+
+        #expect(try Set(leftovers()) == [".thing-1.NEW.partial", ".notes.OLD"])
+    }
+
     // MARK: - Validation
 
     @Test(arguments: ["../escape", "/absolute", "a//b", "./a"])

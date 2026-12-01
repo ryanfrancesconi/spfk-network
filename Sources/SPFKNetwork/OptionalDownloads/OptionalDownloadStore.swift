@@ -15,6 +15,10 @@ public actor OptionalDownloadStore {
     /// The catalog's base URL, or the development override in its place.
     public nonisolated let sourceURL: URL
 
+    /// How old a hidden `.partial` or `.removing` folder in the root must be before an install
+    /// removes it; younger ones may be another app's install in progress.
+    static let leftoverAge: TimeInterval = 24 * 60 * 60
+
     private var active: [String: Activity] = [:]
 
     private final class Activity: Sendable {
@@ -114,13 +118,13 @@ public actor OptionalDownloadStore {
         try item.validate()
 
         let folder = folderURL(for: item)
+        try FileManager.default.createDirectory(at: rootURL, withIntermediateDirectories: true)
+        removeLeftovers()
 
         if folder.exists {
             try await verifyExisting(item, at: folder)
             return folder
         }
-
-        try FileManager.default.createDirectory(at: rootURL, withIntermediateDirectories: true)
 
         let temporary = temporaryURL(for: item, suffix: "partial")
         defer { try? FileManager.default.removeItem(at: temporary) }
@@ -194,6 +198,34 @@ public actor OptionalDownloadStore {
             throw NSError(domain: NSPOSIXErrorDomain, code: Int(code))
         }
         return true
+    }
+
+    /// Removes hidden `.partial` and `.removing` folders an interrupted install or Remove left in
+    /// the root, once they are ``leftoverAge`` old.
+    private func removeLeftovers() {
+        let fileManager = FileManager.default
+        let entries: [URL]
+        do {
+            entries = try fileManager.contentsOfDirectory(at: rootURL, includingPropertiesForKeys: [.creationDateKey])
+        } catch {
+            Log.error("Couldn't list \(rootURL.path):", error)
+            return
+        }
+
+        let cutoff = Date(timeIntervalSinceNow: -Self.leftoverAge)
+
+        for url in entries {
+            let name = url.lastPathComponent
+            guard name.hasPrefix("."), name.hasSuffix(".partial") || name.hasSuffix(".removing") else { continue }
+
+            do {
+                guard let created = try url.resourceValues(forKeys: [.creationDateKey]).creationDate,
+                      created < cutoff else { continue }
+                try fileManager.removeItem(at: url)
+            } catch {
+                Log.error("Couldn't remove \(url.path):", error)
+            }
+        }
     }
 
     private func temporaryURL(for item: OptionalDownloadItem, suffix: String) -> URL {
