@@ -15,6 +15,14 @@ Small networking helpers built on `URLSession` and Swift concurrency.
   app, checking each file's size and SHA-256 and moving the folder into place only once it verifies,
   so a partial download is never visible and two apps installing at once end with one good copy
 
+## Concurrency
+
+Swift 6 language mode with strict concurrency checking. `BufferedDownloader` and
+`OptionalDownloadStore` are actors. Cancelling the calling task, or `BufferedDownloader.cancel()`,
+stops a download at its next buffer flush and deletes the partial file. An install refuses to start
+while the same store is installing that item, and a cancelled install leaves no partial folder.
+Progress and state callbacks are `@Sendable` and run off the main actor; hop there to update UI.
+
 ## About
 
 Spongefork is the personal software projects of musician and developer [Ryan Francesconi](https://spongefork.com). Dedicated to creative sound manipulation, his first application, Spongefork, was released in 1999 for macOS 8. From 2026, Spongefork returns as his software container for more musical experimentation. In addition to [software releases](https://spongefork.com/shadowtag/), open source components can be found on his [GitHub page](https://github.com/ryanfrancesconi).
