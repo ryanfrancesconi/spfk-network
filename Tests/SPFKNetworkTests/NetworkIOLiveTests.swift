@@ -10,7 +10,7 @@ import Testing
 
 // Requires network access. Run manually; not suitable for offline CI.
 @Suite(.tags(.file))
-final class NetworkIOLiveTests: BinTestCase, @unchecked Sendable {
+final class NetworkIOLiveTests: BinTestCase {
     /// Known-good test fixture hosted at a stable URL.
     /// Content: "SPFKNetwork test file\n" (22 bytes, UTF-8)
     /// Locally at: SPFKNetworkTests/spfk-network-test-file.txt
@@ -55,14 +55,11 @@ final class NetworkIOLiveTests: BinTestCase, @unchecked Sendable {
         _ = try await downloader.download(from: Self.testFileURL, to: destURL) { event in
             switch event {
             case let .start(id):
-                log.events.append("start")
-                log.fractions.append(id.fractionCompleted)
+                log.append("start", fraction: id.fractionCompleted)
             case let .progress(id):
-                log.events.append("progress")
-                log.fractions.append(id.fractionCompleted)
+                log.append("progress", fraction: id.fractionCompleted)
             case let .complete(id):
-                log.events.append("complete")
-                log.fractions.append(id.fractionCompleted)
+                log.append("complete", fraction: id.fractionCompleted)
             }
         }
 
@@ -85,7 +82,7 @@ final class NetworkIOLiveTests: BinTestCase, @unchecked Sendable {
         ) { event in
             switch event {
             case let .start(id), let .progress(id), let .complete(id):
-                log.events.append(id.statusIdentifier)
+                log.append(id.statusIdentifier)
             }
         }
 

@@ -20,7 +20,7 @@ final class StateLog: @unchecked Sendable {
 }
 
 @Suite(.tags(.file))
-final class OptionalDownloadStoreTests: BinTestCase, @unchecked Sendable {
+final class OptionalDownloadStoreTests: BinTestCase {
     private let headline = "Couldn't download test item"
 
     private var source: URL { bin.appendingPathComponent("source", isDirectory: true) }
@@ -108,8 +108,9 @@ final class OptionalDownloadStoreTests: BinTestCase, @unchecked Sendable {
         let store = try makeStore(item)
         let log = StateLog()
 
+        let headline = self.headline
         await #expect(throws: OptionalDownloadError.checksumMismatch("a.bin")) {
-            try await store.install(item, failureHeadline: self.headline) { log.append($0) }
+            try await store.install(item, failureHeadline: headline) { log.append($0) }
         }
 
         #expect(!store.folderURL(for: item).exists)
@@ -128,8 +129,9 @@ final class OptionalDownloadStoreTests: BinTestCase, @unchecked Sendable {
         let item = try makeItem(["a.bin": full.prefix(600)], listed: ["a.bin": full])
         let store = try makeStore(item)
 
+        let headline = self.headline
         await #expect(throws: OptionalDownloadError.sizeMismatch("a.bin", expected: 1_000, actual: 600)) {
-            try await store.install(item, failureHeadline: self.headline)
+            try await store.install(item, failureHeadline: headline)
         }
         #expect(!store.folderURL(for: item).exists)
         #expect(try leftovers().isEmpty)
@@ -140,8 +142,9 @@ final class OptionalDownloadStoreTests: BinTestCase, @unchecked Sendable {
         let item = try makeItem(["a.bin": good.prefix(10)], listed: ["a.bin": good])
         let store = try makeStore(item)
 
+        let headline = self.headline
         await #expect(throws: OptionalDownloadError.self) {
-            try await store.install(item, failureHeadline: self.headline)
+            try await store.install(item, failureHeadline: headline)
         }
 
         try good.write(to: source.appendingPathComponent("thing-1/a.bin"))
@@ -154,6 +157,7 @@ final class OptionalDownloadStoreTests: BinTestCase, @unchecked Sendable {
         let item = try makeItem(sample)
         let first = try makeStore(item)
         let second = try makeStore(item)
+        let headline = self.headline
 
         async let a = first.install(item, failureHeadline: headline)
         async let b = second.install(item, failureHeadline: headline)
@@ -200,8 +204,9 @@ final class OptionalDownloadStoreTests: BinTestCase, @unchecked Sendable {
         let damaged = store.folderURL(for: item).appendingPathComponent("a.bin")
         try Data(repeating: 0xEE, count: 200_000).write(to: damaged)
 
+        let headline = self.headline
         let error = await #expect(throws: OptionalDownloadError.self) {
-            try await store.install(item, failureHeadline: self.headline)
+            try await store.install(item, failureHeadline: headline)
         }
         guard case .existingFolderFailsVerification = error else {
             Issue.record("expected existingFolderFailsVerification, got \(String(describing: error))")
@@ -288,8 +293,9 @@ final class OptionalDownloadStoreTests: BinTestCase, @unchecked Sendable {
         #expect(throws: OptionalDownloadError.self) { try item.validate() }
 
         let store = try makeStore(item)
+        let headline = self.headline
         await #expect(throws: OptionalDownloadError.self) {
-            try await store.install(item, failureHeadline: self.headline)
+            try await store.install(item, failureHeadline: headline)
         }
         #expect(!root.appendingPathComponent("escape").exists)
     }

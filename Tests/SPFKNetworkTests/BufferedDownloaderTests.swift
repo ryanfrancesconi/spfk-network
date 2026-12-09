@@ -1,6 +1,7 @@
 // Copyright Ryan Francesconi. All Rights Reserved.
 
 import Foundation
+import os
 import SPFKBase
 import SPFKTesting
 import SPFKUtils
@@ -9,15 +10,22 @@ import Testing
 @testable import SPFKNetwork
 
 /// Collects progress events from a download for assertion.
-/// @unchecked Sendable is safe here because events are delivered serially
-/// from within a single Task - there is no concurrent mutation in practice.
-final class DownloadEventLog: @unchecked Sendable {
-    var events: [String] = []
-    var fractions: [Double] = []
+final class DownloadEventLog: Sendable {
+    private let state = OSAllocatedUnfairLock(initialState: (events: [String](), fractions: [Double]()))
+
+    var events: [String] { state.withLock { $0.events } }
+    var fractions: [Double] { state.withLock { $0.fractions } }
+
+    func append(_ event: String, fraction: Double? = nil) {
+        state.withLock {
+            $0.events.append(event)
+            if let fraction { $0.fractions.append(fraction) }
+        }
+    }
 }
 
 @Suite(.tags(.file))
-final class BufferedDownloaderTests: BinTestCase, @unchecked Sendable {
+final class BufferedDownloaderTests: BinTestCase {
     override init() async {
         await super.init()
     }
@@ -48,9 +56,9 @@ final class BufferedDownloaderTests: BinTestCase, @unchecked Sendable {
         let downloader = BufferedDownloader()
         _ = try await downloader.download(from: sourceURL, to: destURL) { event in
             switch event {
-            case .start: log.events.append("start")
-            case .progress: log.events.append("progress")
-            case .complete: log.events.append("complete")
+            case .start: log.append("start")
+            case .progress: log.append("progress")
+            case .complete: log.append("complete")
             }
         }
 
@@ -84,14 +92,11 @@ final class BufferedDownloaderTests: BinTestCase, @unchecked Sendable {
         _ = try await downloader.download(from: sourceURL, to: destURL) { event in
             switch event {
             case .start(let id):
-                log.events.append("start")
-                log.fractions.append(id.fractionCompleted)
+                log.append("start", fraction: id.fractionCompleted)
             case .progress(let id):
-                log.events.append("progress")
-                log.fractions.append(id.fractionCompleted)
+                log.append("progress", fraction: id.fractionCompleted)
             case .complete(let id):
-                log.events.append("complete")
-                log.fractions.append(id.fractionCompleted)
+                log.append("complete", fraction: id.fractionCompleted)
             }
         }
 
@@ -168,7 +173,7 @@ final class StallingStubProtocol: URLProtocol {
 }
 
 @Suite(.serialized, .tags(.file))
-final class BufferedDownloaderCancellationTests: BinTestCase, @unchecked Sendable {
+final class BufferedDownloaderCancellationTests: BinTestCase {
     override init() async {
         await super.init()
         URLProtocol.registerClass(StallingStubProtocol.self)
@@ -254,7 +259,7 @@ final class HTTPStubProtocol: URLProtocol {
 }
 
 @Suite(.serialized, .tags(.file))
-final class BufferedDownloaderHTTPStatusTests: BinTestCase, @unchecked Sendable {
+final class BufferedDownloaderHTTPStatusTests: BinTestCase {
     override init() async {
         await super.init()
         URLProtocol.registerClass(HTTPStubProtocol.self)
