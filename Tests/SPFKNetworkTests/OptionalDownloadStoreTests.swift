@@ -8,17 +8,6 @@ import Testing
 
 @testable import SPFKNetwork
 
-final class StateLog: @unchecked Sendable {
-    private let lock = NSLock()
-    private var storage: [OptionalDownloadState] = []
-
-    func append(_ state: OptionalDownloadState) {
-        lock.withLock { storage.append(state) }
-    }
-
-    var states: [OptionalDownloadState] { lock.withLock { storage } }
-}
-
 @Suite(.tags(.file))
 final class OptionalDownloadStoreTests: BinTestCase {
     private let headline = "Couldn't download test item"
@@ -76,7 +65,7 @@ final class OptionalDownloadStoreTests: BinTestCase {
     @Test func installPlacesVerifiedFolderAndReportsStates() async throws {
         let item = try makeItem(sample)
         let store = try makeStore(item)
-        let log = StateLog()
+        let log = Locked<[OptionalDownloadState]>([])
 
         #expect(await store.state(of: item) == .notInstalled)
 
@@ -88,7 +77,7 @@ final class OptionalDownloadStoreTests: BinTestCase {
         try await store.verify(item)
         #expect(try leftovers().isEmpty)
 
-        let states = log.states
+        let states = log.value
         #expect(states.first == .downloading(0))
         #expect(states.last == .installed)
 
@@ -106,7 +95,7 @@ final class OptionalDownloadStoreTests: BinTestCase {
         let listed = Data(repeating: 0x02, count: 64)
         let item = try makeItem(["a.bin": actual], listed: ["a.bin": listed])
         let store = try makeStore(item)
-        let log = StateLog()
+        let log = Locked<[OptionalDownloadState]>([])
 
         let headline = self.headline
         await #expect(throws: OptionalDownloadError.checksumMismatch("a.bin")) {
@@ -121,7 +110,7 @@ final class OptionalDownloadStoreTests: BinTestCase {
             return
         }
         #expect(message.hasPrefix(headline + "\n"))
-        #expect(log.states.last == .failed(message))
+        #expect(log.value.last == .failed(message))
     }
 
     @Test func truncatedFileFails() async throws {
