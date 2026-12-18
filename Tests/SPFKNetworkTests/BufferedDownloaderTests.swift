@@ -1,6 +1,7 @@
 // Copyright Ryan Francesconi. All Rights Reserved.
 
 import Foundation
+import SPFKBaseTesting
 import os
 import SPFKBase
 import SPFKTesting
