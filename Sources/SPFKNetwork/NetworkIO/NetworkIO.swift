@@ -106,7 +106,7 @@ extension NetworkIO {
             forHTTPHeaderField: ContentType.header
         )
 
-        request.httpBody = URL.queryString(items: query).toData(using: .utf8)
+        request.httpBody = query.queryString.toData(using: .utf8)
         return try await NetworkIO.data(for: request)
     }
 
